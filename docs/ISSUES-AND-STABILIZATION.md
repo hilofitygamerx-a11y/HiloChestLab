@@ -12,6 +12,8 @@
 4. **Windows build failure (diagnosed; patch submitted).** The Win64 compiler rejected `keyCostForSecretChest` because the generated binding defines it inline and Geode forbids hooking inline functions. The source now excludes that hook on Windows while retaining it on Android32. A new Android32 + Win64 workflow run is queued; this patch is not considered verified until the Win64 job passes.
 5. **Project metadata is stale.** README and startup log still reported older versions after the package was bumped.
 
+6. **Knobs are being modified instead of the intended Keys (new Android runtime report).** After the 0.5.3 Android32 artifact built successfully, the user reported that opening chests changes Knobs rather than Keys. This is a new observed failure; the exact stat mapping/call path responsible is not yet established. Treat the current stat interception as invalid until verified against the Android32 2.2091 binary.
+
 ## Technical risks found in source review
 
 - The mod globally overrides `GameStatsManager::getStat` and `setStat` for selected key IDs while a chest handler is active. This is broader than a narrowly scoped chest-cost change and can affect nested game code, including reward registration or save preparation.
