@@ -53,3 +53,13 @@ The 0.5.3 implementation overrides general `getStat` and `setStat` calls during 
 2. Inspect Android32 `SecretRewardsLayer::onGoldChest`, `GameStatsManager::unlockSecretChest`, `getStat`, and `setStat` call paths directly.
 3. Trace serialization/deserialization of `m_treasureRoomChests` and the equivalent Demon Chest state, then compare before/after save and reload on a disposable save.
 4. Replace the current broad stat interception only after those platform-specific facts are established.
+
+
+## 999 Orbs / shop regression investigation (2026-12-14)
+
+- Current `SecretChestCost.cpp` globally hooks `GameStatsManager::getStat(const char*)` and `setStat(const char*, int)`. During either chest bypass, any caller using the matching numeric string receives the fabricated balance 100000, while writes to that same stat are discarded. This is not scoped to the chest's own internal balance check at the call-site level; it affects every nested caller during the active flag window.
+- The 2.2091 Win64 `GameStatsManager::purchaseItem` implementation reads a currency stat with `getStat`, checks the price, and debits it through `setStat`. Therefore a wrong key match can directly corrupt shop affordability/debit behavior while the bypass flag is active. Source: gd-diff 2.2091 Win64 `GameStatsManager::purchaseItem`.
+- Win64 `SecretRewardsLayer::onGoldChest` uses the opaque binary string literal `word_1407380E4` for both the Gold Key balance check and debit. The current source instead assumes literal `"43"`; that equivalence is not proven. The same handler updates the Gold Keys label after opening.
+- Win64 `CurrencyRewardLayer::init` reads the Orbs balance using a different opaque literal `word_140737D98`. The Win64 store purchase function uses that same literal for one of its currency paths. The exact text values of these opaque literals, and especially their Android32 equivalents, still need resolving before numeric IDs are safe to use.
+- There is no literal `999` assignment or cap in the current `SecretChestCost.cpp`. Thus the observed 999-Orb value is not explained by an explicit 999 in our mod source. It may be a game/UI-side clamp or a consequence of an incorrect stat mapping / intercepted purchase path; do not claim which without Android32 tracing.
+- Immediate conclusion: remove the broad `getStat`/`setStat` interception from the next design. First resolve Android32 string literals and hook only the chest's own key-cost decision, leaving all store currency reads/debits untouched. Also replace the hardcoded `stats->getStat("43")` label refresh with the verified key or native label update.
