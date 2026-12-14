@@ -1,8 +1,8 @@
 # Hilo Hack — issue register and stabilization plan
 
-**Audit target:** Geometry Dash 2.2091, Geode 6.0.0, Android32 and Windows x64  
-**Current source:** 0.5.4 safe mode  
-**Status:** CHEST BYPASS DISABLED — prior experimental implementations remain unsafe.
+**Audit target:** Geometry Dash 2.2091, Geode 6.0.0, Android32  
+**Current source:** 0.5.5 diagnostic-only  
+**Status:** CHEST BYPASS DISABLED — tracing only.
 
 ## Confirmed runtime reports
 
@@ -10,42 +10,36 @@
 2. A clean save's 51-key balance increased to 710.
 3. Android testing reported Orbs changing instead of the intended Keys; the user later reported an Orbs value of 999 and inability to buy items costing more than 999 Orbs.
 4. Chests appeared open but did not remain open after save/reload.
-5. Prior versions had a Windows inline-hook build failure. The conditional exclusion fixed compilation: workflow 49330584161 compiled both Android32 and Windows x64. This proves compilation only, not Windows runtime behavior.
 
-## Source-level causes and risks
+## Source-level findings and risks
 
-- The previous implementation overrode general `GameStatsManager::getStat(const char*)` and `setStat(const char*, int)` while chest handlers were active.
-- That design could affect any nested game operation using the matching stat key, not only the chest's cost check. The store's `purchaseItem` path reads a currency with `getStat`, checks the price, and debits it with `setStat`. This is a confirmed dangerous interaction pattern.
-- The code hardcoded `"21"` and `"43"` as Demon/Gold Key stat strings without verifying those exact strings against Android32 2.2091.
-- The Win64 decompilation shows the Gold Chest handler uses an opaque string literal for the key balance. Its value was not resolved in this audit. Do not assume it equals `"43"`.
-- No literal 999 assignment or cap exists in the old hook source. The exact origin of the observed 999 Orbs behavior remains unknown; it must not be described as a confirmed hard cap in the mod.
-- The old hook also refreshed the Gold Keys label using `getStat("43")`, another unverified assumption.
-- The previous implementation did not independently verify the chest-unlocked dictionary through serialization and reload.
+- The earlier implementation overrode general `GameStatsManager::getStat(const char*)` and `setStat(const char*, int)` while chest handlers were active.
+- That design could affect any nested game operation using the matching stat key, not only the chest cost check.
+- The earlier source used fabricated reads and discarded writes for assumed stat keys. It also forced `keyCostForSecretChest` to zero.
+- The old code contains no literal assignment of 999. The exact origin of the reported 999 Orbs behavior remains unknown.
+- The RAII `ScopedFlag` restores its prior value on normal scope exit; a flag leak is not established by the source reviewed so far.
+- Android32 stat identifiers, exact call paths, and chest-state serialization remain unverified.
 
-## Changes in 0.5.4
+## Changes in 0.5.5
 
-- Removed the broad `getStat`/`setStat` interception and all active chest hooks.
-- This safe-mode fallback is intended to stop the mod from changing currency or chest state. The game handles chest costs and saving normally.
-- The no-key chest bypass is intentionally unavailable in 0.5.4. This is not a claim that the original feature has been fixed.
+- Replaced the disabled placeholder with diagnostic-only hooks for `getStat`, `setStat`, `unlockSecretChest`, and `onGoldChest`.
+- Stat reads return the original value unchanged.
+- Stat writes are forwarded to the original method unchanged.
+- Logs include stat key, value, and call-site return address while a synchronous chest handler is active.
+- No fabricated balances, write suppression, cost override, or reward modification is enabled.
 
-## Further investigation required
+## Diagnostic limitation
 
-1. Obtain and inspect the exact Android32 2.2091 function path for Gold Chest and Demon Chest cost checks.
-2. Resolve the Android32 stat strings from the binary rather than guessing numeric IDs.
-3. Trace the actual Orbs counter and store purchase path to explain the reported 999 value.
-4. Trace the chest-unlocked state from the native open handler through save serialization and load restoration.
-5. Compare Android32 and Win64 independently; do not port addresses, offsets, or opaque string assumptions between architectures.
-6. Inspect generated Geode bindings and hook signatures for each platform.
-7. Review all mod source and build configuration for stale metadata, platform guards, and accidental global hooks.
+The current trace scope only captures stat calls made synchronously before the hooked chest handler returns. Asynchronous callbacks after return are not yet captured. The logged caller address is not a resolved function name.
 
 ## Required validation
 
-On a disposable save only:
-1. Record Orbs, Demon Keys, Gold Keys, and chest states before loading the mod.
-2. With 0.5.4 loaded, verify the mod leaves all counters and shop purchases unchanged.
-3. Verify vanilla chest opening and persistence still behave normally.
-4. Only after a platform-specific bypass is implemented, test one chest, verify real currency, save, fully close, relaunch, and inspect chest state and rewards.
-5. Repeat separately on Android32 and Win64.
+1. Use a disposable save and keep an untouched backup.
+2. Record Orbs, Demon Keys, Gold Keys, and chest states before testing.
+3. Open one Demon Chest and one Gold Chest with real keys.
+4. Save, fully close the game, relaunch, and inspect the chest states.
+5. Export the Geode log and inspect all `[HiloTrace]` entries.
+6. Only after Android32 call paths and serialization are understood should a narrow cost-check hook be considered.
 
 ## Release gate
 
