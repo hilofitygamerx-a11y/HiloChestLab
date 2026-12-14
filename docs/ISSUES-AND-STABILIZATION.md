@@ -1,46 +1,54 @@
 # Hilo Hack — issue register and stabilization plan
 
-**Audit target:** Geometry Dash 2.2091, Geode 6.0.0, Android32  
-**Current source:** 0.5.5 diagnostic-only  
-**Status:** CHEST BYPASS DISABLED — tracing only.
+**Audit target:** Geometry Dash 2.2091, Geode 6.1.0, Android32  
+**Current source:** 0.6.0 experimental scoped chest bypass  
+**Status:** BUILD/TEST CANDIDATE — runtime behavior not yet verified.
 
-## Confirmed runtime reports
+## Historical runtime reports
 
 1. Demon Key balance unexpectedly changed from 47 to 0.
 2. A clean save's 51-key balance increased to 710.
-3. Android testing reported Orbs changing instead of the intended Keys; the user later reported an Orbs value of 999 and inability to buy items costing more than 999 Orbs.
+3. Earlier Android testing reported Orbs changing instead of the intended Keys, including an Orbs value of 999 and shop purchase problems.
 4. Chests appeared open but did not remain open after save/reload.
 
-## Source-level findings and risks
+These reports concern earlier builds. They are reasons to keep testing isolated and do not prove that 0.6.0 has the same behavior.
 
-- The earlier implementation overrode general `GameStatsManager::getStat(const char*)` and `setStat(const char*, int)` while chest handlers were active.
-- That design could affect any nested game operation using the matching stat key, not only the chest cost check.
-- The earlier source used fabricated reads and discarded writes for assumed stat keys. It also forced `keyCostForSecretChest` to zero.
-- The old code contains no literal assignment of 999. The exact origin of the reported 999 Orbs behavior remains unknown.
-- The RAII `ScopedFlag` restores its prior value on normal scope exit; a flag leak is not established by the source reviewed so far.
-- Android32 stat identifiers, exact call paths, and chest-state serialization remain unverified.
+## Findings used for 0.6.0
 
-## Changes in 0.5.5
+- Public Geometry Dash 2.2091 source references identify stat `21` as Demon Keys in the normal chest handler.
+- Public Geometry Dash 2.2091 source references identify stat `43` as Gold Keys in the Golden Chest handler.
+- A public chest-bypass implementation uses those same two identifiers, but its Golden Chest restoration writes the saved value to stat `21` instead of `43`. Hilo Hack 0.6.0 deliberately restores stat `43` after the Golden Chest handler.
+- These source references are useful evidence, but the Android32 runtime path and persistence still need direct testing.
 
-- Replaced the disabled placeholder with diagnostic-only hooks for `getStat`, `setStat`, `unlockSecretChest`, and `onGoldChest`.
-- Stat reads return the original value unchanged.
-- Stat writes are forwarded to the original method unchanged.
-- Logs include stat key, value, and call-site return address while a synchronous chest handler is active.
-- No fabricated balances, write suppression, cost override, or reward modification is enabled.
+## Changes in 0.6.0
 
-## Diagnostic limitation
+- Removed the broad diagnostic hooks on general-purpose `GameStatsManager::getStat` and `setStat`.
+- Removed the old diagnostic-only `unlockSecretChest` and `onGoldChest` tracing implementation.
+- Added a scoped temporary balance of `999999` for Demon Keys (stat `21`) only while the native Demon Chest handler runs.
+- Added a separate scoped temporary balance of `999999` for Gold Keys (stat `43`) only while the native Golden Chest handler runs.
+- Restores the exact original stat value immediately after each native handler returns.
+- Refreshes the matching key label after restoration.
+- Does not hook or alter Orbs, general store purchases, or general-purpose stat accessors.
 
-The current trace scope only captures stat calls made synchronously before the hooked chest handler returns. Asynchronous callbacks after return are not yet captured. The logged caller address is not a resolved function name.
+## Remaining risks
 
-## Required validation
+- The stat identifiers are supported by public 2.2091 source references, but the Android32 binary/runtime has not yet been independently verified through a live test.
+- A successful compile does not prove that the game accepted the chest or saved the unlocked state.
+- The native handler could have behavior outside the synchronous call; test save/reload.
+- A crash during a handler may interrupt the normal restoration path.
 
-1. Use a disposable save and keep an untouched backup.
-2. Record Orbs, Demon Keys, Gold Keys, and chest states before testing.
-3. Open one Demon Chest and one Gold Chest with real keys.
-4. Save, fully close the game, relaunch, and inspect the chest states.
-5. Export the Geode log and inspect all `[HiloTrace]` entries.
-6. Only after Android32 call paths and serialization are understood should a narrow cost-check hook be considered.
+## Required test
+
+Use a disposable save and keep an untouched backup.
+
+1. Record Orbs, Demon Keys, Gold Keys, and both chest states.
+2. Open exactly one Demon Chest.
+3. Confirm Demon Keys return to the same number and Orbs/Gold Keys remain unchanged.
+4. Save, fully close Geometry Dash, relaunch, and confirm the Demon Chest remains open.
+5. Repeat separately with exactly one Golden Chest.
+6. Confirm Gold Keys return to the same number and Demon Keys/Orbs remain unchanged.
+7. Save, fully close, relaunch, and confirm the Golden Chest remains open.
 
 ## Release gate
 
-No version is considered a working no-key bypass until both chest types preserve rewards and opened state across a full save/reload cycle without changing Orbs, Keys, or store behavior.
+Do not call 0.6.0 verified until both chest types pass the full balance, reward, and save/reload checks on Android32. If either test changes Orbs, either key balance unexpectedly, or chest persistence, stop testing on that save and share the Geode log.
