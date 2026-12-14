@@ -1,0 +1,13 @@
+{
+  "geode": "v6.0.0",
+  "gd": {
+    "win": "2.2091",
+    "android": "2.2091"
+  },
+  "id": "hilo.chestlab",
+  "name": "HiloChestLab",
+  "version": "0.4.4",
+  "developer": "Hilo",
+  "description": "Teste local da abertura de baús sem custo de Demon Keys.",
+  "tags": ["utility", "offline", "developer"]
+}
