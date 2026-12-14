@@ -10,6 +10,7 @@ namespace {
     constexpr char kDemonKeysStat[] = "21";
     constexpr char kGoldKeysStat[] = "43";
     constexpr int kTemporaryKeyBalance = 999999;
+    constexpr char kPreserveChestRecords[] = "preserve-bypassed-chest-records";
 
     // Temporarily supplies enough keys only while the game's native chest
     // handler runs. The exact original balance is restored immediately after.
@@ -30,15 +31,15 @@ namespace {
         ScopedKeyBalance(ScopedKeyBalance const&) = delete;
         ScopedKeyBalance& operator=(ScopedKeyBalance const&) = delete;
 
-        int originalBalance() const {
-            return m_originalBalance;
-        }
-
     private:
         GameStatsManager* m_stats;
         char const* m_statKey;
         int m_originalBalance;
     };
+
+    void markBypassUsed() {
+        Mod::get()->setSavedValue<bool>(kPreserveChestRecords, true);
+    }
 }
 
 class $modify(HiloChestBypass, SecretRewardsLayer) {
@@ -53,6 +54,8 @@ class $modify(HiloChestBypass, SecretRewardsLayer) {
             ScopedKeyBalance temporaryKeys(stats, kDemonKeysStat);
             SecretRewardsLayer::onSelectItem(sender);
         }
+
+        markBypassUsed();
 
         if (m_keysLabel) {
             auto const text = std::to_string(originalKeys);
@@ -77,6 +80,8 @@ class $modify(HiloChestBypass, SecretRewardsLayer) {
             SecretRewardsLayer::onGoldChest(sender);
         }
 
+        markBypassUsed();
+
         if (m_goldKeysLabel) {
             auto const text = std::to_string(originalKeys);
             m_goldKeysLabel->setString(text.c_str());
@@ -86,5 +91,23 @@ class $modify(HiloChestBypass, SecretRewardsLayer) {
             "[HiloHack] Gold chest handler finished; Gold Keys restored to {}",
             originalKeys
         );
+    }
+};
+
+// Geometry Dash recalculates and validates saved chest rewards during load.
+// That recount can remove chest entries that were opened without earned keys.
+// Once Hilo Hack has been used, skip that recount so the native opened-chest
+// records survive reload. This is intentionally limited to saves where the
+// bypass has been used at least once.
+class $modify(HiloChestBypassGameStatsManager, GameStatsManager) {
+    void recountSpecialStats() {
+        if (Mod::get()->getSavedValue<bool>(kPreserveChestRecords, false)) {
+            log::info(
+                "[HiloHack] Skipping recountSpecialStats to preserve opened chest records"
+            );
+            return;
+        }
+
+        GameStatsManager::recountSpecialStats();
     }
 };
