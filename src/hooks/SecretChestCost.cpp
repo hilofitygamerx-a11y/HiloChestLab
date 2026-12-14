@@ -1,82 +1,90 @@
 #include <Geode/Geode.hpp>
-#include <Geode/modify/GameStatsManager.hpp>
 #include <Geode/modify/SecretRewardsLayer.hpp>
+#include <Geode/modify/GameStatsManager.hpp>
 
-#include <cstdint>
+#include <string>
 
 using namespace geode::prelude;
 
 namespace {
-    // Diagnostic-only scope. No stat values are changed or suppressed.
-    thread_local unsigned s_chestTraceDepth = 0;
+    constexpr char kDemonKeysStat[] = "21";
+    constexpr char kGoldKeysStat[] = "43";
+    constexpr int kTemporaryKeyBalance = 999999;
 
-    struct TraceScope {
-        char const* m_name;
-
-        explicit TraceScope(char const* name) : m_name(name) {
-            ++s_chestTraceDepth;
-            log::info("[HiloTrace] BEGIN {} depth={}", m_name, s_chestTraceDepth);
+    // Temporarily supplies enough keys only while the game's native chest
+    // handler runs. The exact original balance is restored immediately after.
+    class ScopedKeyBalance {
+    public:
+        ScopedKeyBalance(GameStatsManager* stats, char const* statKey)
+          : m_stats(stats), m_statKey(statKey),
+            m_originalBalance(stats->getStat(statKey)) {
+            m_stats->setStat(m_statKey, kTemporaryKeyBalance);
         }
 
-        ~TraceScope() {
-            log::info("[HiloTrace] END {} depth={}", m_name, s_chestTraceDepth);
-            --s_chestTraceDepth;
+        ~ScopedKeyBalance() {
+            if (m_stats) {
+                m_stats->setStat(m_statKey, m_originalBalance);
+            }
         }
 
-        TraceScope(TraceScope const&) = delete;
-        TraceScope& operator=(TraceScope const&) = delete;
+        ScopedKeyBalance(ScopedKeyBalance const&) = delete;
+        ScopedKeyBalance& operator=(ScopedKeyBalance const&) = delete;
+
+        int originalBalance() const {
+            return m_originalBalance;
+        }
+
+    private:
+        GameStatsManager* m_stats;
+        char const* m_statKey;
+        int m_originalBalance;
     };
-
-    void logCallsite(char const* operation, char const* key, int value, void* caller) {
-        log::info(
-            "[HiloTrace] {} key='{}' value={} caller={}",
-            operation,
-            key ? key : "<null>",
-            value,
-            caller
-        );
-    }
 }
 
-class $modify(HiloTraceGameStatsManager, GameStatsManager) {
-    int getStat(char const* key) {
-        void* const caller = __builtin_return_address(0);
-        int const result = GameStatsManager::getStat(key);
-        if (s_chestTraceDepth > 0) {
-            logCallsite("getStat", key, result, caller);
+class $modify(HiloChestBypass, SecretRewardsLayer) {
+    void onSelectItem(cocos2d::CCObject* sender) {
+        auto* stats = GameStatsManager::sharedState();
+        if (!stats || !sender) {
+            return SecretRewardsLayer::onSelectItem(sender);
         }
-        return result;
-    }
 
-    void setStat(char const* key, int value) {
-        void* const caller = __builtin_return_address(0);
-        if (s_chestTraceDepth > 0) {
-            logCallsite("setStat(requested)", key, value, caller);
+        int const originalKeys = stats->getStat(kDemonKeysStat);
+        {
+            ScopedKeyBalance temporaryKeys(stats, kDemonKeysStat);
+            SecretRewardsLayer::onSelectItem(sender);
         }
-        GameStatsManager::setStat(key, value);
-    }
 
-    GJRewardItem* unlockSecretChest(int chestID) {
-        TraceScope trace("GameStatsManager::unlockSecretChest");
-        log::info("[HiloTrace] unlockSecretChest chestID={}", chestID);
-        auto* result = GameStatsManager::unlockSecretChest(chestID);
+        if (m_keysLabel) {
+            auto const text = std::to_string(originalKeys);
+            m_keysLabel->setString(text.c_str());
+        }
+
         log::info(
-            "[HiloTrace] unlockSecretChest RETURN chestID={} result={}",
-            chestID,
-            static_cast<void*>(result)
+            "[HiloHack] Demon chest handler finished; Demon Keys restored to {}",
+            originalKeys
         );
-        return result;
     }
-};
 
-class $modify(HiloTraceSecretRewardsLayer, SecretRewardsLayer) {
     void onGoldChest(cocos2d::CCObject* sender) {
-        TraceScope trace("SecretRewardsLayer::onGoldChest");
+        auto* stats = GameStatsManager::sharedState();
+        if (!stats || !sender) {
+            return SecretRewardsLayer::onGoldChest(sender);
+        }
+
+        int const originalKeys = stats->getStat(kGoldKeysStat);
+        {
+            ScopedKeyBalance temporaryKeys(stats, kGoldKeysStat);
+            SecretRewardsLayer::onGoldChest(sender);
+        }
+
+        if (m_goldKeysLabel) {
+            auto const text = std::to_string(originalKeys);
+            m_goldKeysLabel->setString(text.c_str());
+        }
+
         log::info(
-            "[HiloTrace] onGoldChest sender={}",
-            static_cast<void*>(sender)
+            "[HiloHack] Gold chest handler finished; Gold Keys restored to {}",
+            originalKeys
         );
-        SecretRewardsLayer::onGoldChest(sender);
-        log::info("[HiloTrace] onGoldChest RETURN");
     }
 };
