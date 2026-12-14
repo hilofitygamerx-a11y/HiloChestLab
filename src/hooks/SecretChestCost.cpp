@@ -65,7 +65,7 @@ class $modify(HiloChestBypass, SecretRewardsLayer) {
 
         // Native onSelectItem saves while the temporary key balance is active.
         // Save again after restoring the user's real balance.
-        GameManager::sharedState()->save();
+        GameManager::sharedState()->save(false);
 
         if (m_keysLabel) {
             auto const text = std::to_string(originalKeys);
@@ -99,7 +99,7 @@ class $modify(HiloChestBypass, SecretRewardsLayer) {
         }
 
         // Persist the restored Gold Key balance after the native chest save.
-        GameManager::sharedState()->save();
+        GameManager::sharedState()->save(false);
 
         if (m_goldKeysLabel) {
             auto const text = std::to_string(originalKeys);
