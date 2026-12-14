@@ -1,11 +1,17 @@
 # Changelog
 
+## 0.5.4
+- Disabled all experimental chest-cost hooks and global stat interception.
+- Prevents the mod from fabricating balances or suppressing currency writes.
+- Safe-mode build only; the no-key chest bypass is not active.
+- Updated startup log and project metadata.
+- Android32 stat mapping, chest-state persistence, and the exact platform-specific cost paths remain under investigation.
+
 ## 0.5.3
 - Corrected the Demon Key stat identifier used by the experimental bypass.
-- **Known broken:** Android runtime testing still reproduced key-balance corruption and chest-state persistence failures.
-- Windows x64 build failure remains unresolved.
+- Android runtime testing still reproduced currency corruption and chest-state persistence failures.
+- Android32 and Windows x64 packages compiled successfully in workflow 49330584161, but runtime behavior was not validated on Windows.
 - Release status: blocked; do not use on a valuable save.
-- Added a detailed issue register and stabilization plan in docs/ISSUES-AND-STABILIZATION.md.
 
 ## 0.5.2
 - Removed temporary writes of large Demon Key and Gold Key balances.
@@ -13,7 +19,7 @@
 - Runtime testing later showed this design can corrupt key balances and does not reliably persist chest state. This version is not safe for valuable saves.
 
 ## 0.5.0
-- Added a Golden Chest handler that temporarily supplies Gold Keys (stat 43) during the game's normal opening flow.
+- Added a Golden Chest handler that temporarily supplies Gold Keys (stat 43).
 - Experimental; not validated for runtime persistence.
 
 ## 0.4.4
@@ -23,4 +29,3 @@
 
 ## 0.4.3
 - Added multi-platform GitHub Actions build configuration.
-- Added Android32 and Windows x64 targets.
