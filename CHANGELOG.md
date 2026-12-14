@@ -1,15 +1,20 @@
 # Changelog
 
+## 0.5.3
+- Corrected the Demon Key stat identifier used by the experimental bypass.
+- **Known broken:** Android runtime testing still reproduced key-balance corruption and chest-state persistence failures.
+- Windows x64 build failure remains unresolved.
+- Release status: blocked; do not use on a valuable save.
+- Added a detailed issue register and stabilization plan in docs/ISSUES-AND-STABILIZATION.md.
+
 ## 0.5.2
 - Removed temporary writes of large Demon Key and Gold Key balances.
-- Chest-opening routines now receive a scoped virtual key balance through getStat, while matching setStat deductions are ignored.
-- Added scoped restoration so the bypass ends even if the opening routine exits early.
-- Requires Android32 and Windows x64 builds plus in-game save/load testing.
+- Added a scoped virtual-key balance through getStat and suppressed matching setStat deductions.
+- Runtime testing later showed this design can corrupt key balances and does not reliably persist chest state. This version is not safe for valuable saves.
 
 ## 0.5.0
-- Added a Golden Chest handler that temporarily supplies Gold Keys (stat 43) during the game's normal opening flow, then restores the original balance.
-- Keeps the existing Demon Key bypass behavior.
-- Requires Android32 and Windows x64 builds plus in-game testing.
+- Added a Golden Chest handler that temporarily supplies Gold Keys (stat 43) during the game's normal opening flow.
+- Experimental; not validated for runtime persistence.
 
 ## 0.4.4
 - Published the source project to GitHub.
