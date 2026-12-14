@@ -1,7 +1,7 @@
 # Hilo Hack — Android32 diagnostic build
 
 **Version:** 0.5.5  
-**Target:** Geometry Dash 2.2091 Android32 / Geode 6.0.0  
+**Target:** Geometry Dash 2.2091 Android32 / Geode 6.1.0  
 **Status:** DIAGNOSTIC ONLY — no chest bypass.
 
 ## What this build does
