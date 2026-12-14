@@ -52,10 +52,14 @@ class $modify(HiloHackGameStatsManager, GameStatsManager) {
         return GameStatsManager::unlockSecretChest(chestID);
     }
 
+#if !defined(GEODE_IS_WINDOWS)
+    // This binding is inline on Win64 and Geode explicitly rejects hooking it.
+    // Keep the zero-cost hook only on Android32.
     int keyCostForSecretChest(int chestID) {
         (void)chestID;
         return 0;
     }
+#endif
 };
 
 class $modify(HiloHackSecretRewardsLayer, SecretRewardsLayer) {
