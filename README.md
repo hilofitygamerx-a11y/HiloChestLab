@@ -1,22 +1,23 @@
 # HiloChestLab
 
-**Version:** 0.4.4  
-**Status:** experimental source; automated build has not yet been verified.
+**Version:** 0.5.0  
+**Status:** experimental; automated build and in-game testing are required for each update.
 
 A Geode project for controlled local testing of Geometry Dash Treasure Room chest-cost behavior.
 
 ## Targets
 - Geometry Dash 2.2091
-- Geode v6.0.0 (declared target)
+- Geode 6.0.0 (declared target)
 - Android32 and Windows x64
 
 ## Experimental behavior
-The hook in src/hooks/SecretChestCost.cpp returns zero from GameStatsManager::keyCostForSecretChest(int), intending to let the game's original chest-unlock flow continue without reducing the local Demon Key stat.
+- Secret Chests: the Android hook returns zero from `GameStatsManager::keyCostForSecretChest(int)`. The Windows path temporarily supplies local Demon Keys while the game's original unlock routine runs.
+- Golden Chests: the `SecretRewardsLayer::onGoldChest` hook temporarily supplies Gold Keys (stat `43`) while the game's original handler runs, then restores the previous Gold Key balance and refreshes the displayed count.
 
-This still needs to compile against the exact SDK bindings and pass an in-game test. A successful build alone does not prove runtime behavior.
+A successful build does not prove runtime behavior. Test on a backed-up local save and verify both the reward and key balances.
 
 ## Build
-See BUILDING.md. GitHub Actions is configured to build Android32 and Win64 and publish a combined artifact if the workflow succeeds.
+See BUILDING.md. GitHub Actions builds Android32 and Win64 as separate artifacts.
 
 ## Save warning
 Back up the Geometry Dash save before testing. Opening chests can permanently record rewards and chest state. Disabling the mod does not undo changes already saved.
