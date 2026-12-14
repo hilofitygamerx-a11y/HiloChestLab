@@ -1,7 +1,7 @@
 # Hilo Hack
 
-**Version:** 0.5.4  
-**Status:** SAFE MODE — chest bypass disabled.
+**Version:** 0.5.5  
+**Status:** ANDROID32 DIAGNOSTIC ONLY — chest bypass disabled.
 
 Hilo Hack is a Geode project for Geometry Dash 2.2091 on Android32.
 
@@ -9,19 +9,19 @@ Hilo Hack is a Geode project for Geometry Dash 2.2091 on Android32.
 - Geometry Dash 2.2091 Android32
 - Geode 6.0.0
 
-Windows x64 is no longer a project target. Development and testing are Android32-only.
+Windows x64 is not a project target.
 
-## Why the chest bypass is disabled
-Earlier experimental hooks intercepted the general `GameStatsManager::getStat` and `setStat` methods. Android runtime testing reported Orbs being changed, unexpected key balances, and opened chests not surviving save/reload. The exact Android32 stat identifiers, function path, and chest-state serialization have not yet been verified.
+## Diagnostic behavior
+Version 0.5.5 traces the native chest-opening path. It logs stat reads/writes during the synchronous chest handlers, including keys, values, and call-site return addresses. All values and writes are passed through unchanged. It does not bypass costs or modify save data.
 
-Version 0.5.4 removes those unsafe hooks. It should not alter Keys, Orbs, shop purchases, or chest state. Since the bypass is disabled, the game uses its normal chest costs and normal save behavior.
+The first trace scope cannot capture callbacks that run after the hooked function returns. See [the diagnostic notes](docs/ANDROID32-DIAGNOSTICS.md).
 
-## Testing status
+## Safety
 - Do not use versions 0.5.1–0.5.3 on a valuable save.
-- 0.5.4 is a safe-mode diagnostic build, not a functional no-key chest bypass.
-- Keep an untouched backup outside the game's active save location.
+- Use a disposable save and keep an untouched backup.
+- This is not a functional no-key chest bypass.
 - Compile success is not runtime proof.
-- No chest bypass will be re-enabled until its cost check and save path are verified on Android32.
+- Do not re-enable broad or fabricated-balance stat hooks.
 
 See [the issue register](docs/ISSUES-AND-STABILIZATION.md) and [hook research](docs/HOOK-RESEARCH.md).
 
