@@ -7,9 +7,8 @@
 using namespace geode::prelude;
 
 namespace {
-    // These flags are active only while the game's chest-opening routine runs.
-    // getStat reports a temporary virtual balance and setStat ignores the
-    // corresponding deduction, so the real saved key counters are never edited.
+    // The game uses stat 21 for Demon Keys and stat 43 for Gold Keys.
+    // The bypass is active only while the native chest-unlock routine runs.
     thread_local bool s_bypassGoldKeys = false;
     thread_local bool s_bypassDemonKeys = false;
 
@@ -18,10 +17,7 @@ namespace {
         explicit ScopedFlag(bool& flag) : m_flag(flag), m_previous(flag) {
             m_flag = true;
         }
-
-        ~ScopedFlag() {
-            m_flag = m_previous;
-        }
+        ~ScopedFlag() { m_flag = m_previous; }
 
         ScopedFlag(ScopedFlag const&) = delete;
         ScopedFlag& operator=(ScopedFlag const&) = delete;
@@ -34,46 +30,42 @@ namespace {
     bool isVirtualKeyStat(char const* key) {
         return key &&
             ((s_bypassGoldKeys && std::strcmp(key, "43") == 0) ||
-             (s_bypassDemonKeys && std::strcmp(key, "14") == 0));
+             (s_bypassDemonKeys && std::strcmp(key, "21") == 0));
     }
 }
 
-class $modify(HiloChestLabGameStatsManager, GameStatsManager) {
+class $modify(HiloHackGameStatsManager, GameStatsManager) {
     int getStat(char const* key) {
-        if (isVirtualKeyStat(key)) {
-            return 100000;
-        }
+        if (isVirtualKeyStat(key)) return 100000;
         return GameStatsManager::getStat(key);
     }
 
     void setStat(char const* key, int value) {
-        if (isVirtualKeyStat(key)) {
-            return;
-        }
+        if (isVirtualKeyStat(key)) return;
         GameStatsManager::setStat(key, value);
     }
 
-#if defined(GEODE_IS_WINDOWS)
+    // Keep the game's original unlock routine so it can register and save
+    // the opened chest. Only its temporary key-balance check is bypassed.
     GJRewardItem* unlockSecretChest(int chestID) {
         ScopedFlag bypass(s_bypassDemonKeys);
         return GameStatsManager::unlockSecretChest(chestID);
     }
-#else
+
     int keyCostForSecretChest(int chestID) {
         (void)chestID;
         return 0;
     }
-#endif
 };
 
-class $modify(HiloChestLabSecretRewardsLayer, SecretRewardsLayer) {
+class $modify(HiloHackSecretRewardsLayer, SecretRewardsLayer) {
     void onGoldChest(cocos2d::CCObject* sender) {
         {
             ScopedFlag bypass(s_bypassGoldKeys);
             SecretRewardsLayer::onGoldChest(sender);
         }
 
-        // Refresh from the real balance after the virtual-key scope ends.
+        // Refresh the label after the bypass ends, using the real balance.
         auto* stats = GameStatsManager::sharedState();
         if (m_goldKeysLabel && stats) {
             m_goldKeysLabel->setString(std::to_string(stats->getStat("43")).c_str());
