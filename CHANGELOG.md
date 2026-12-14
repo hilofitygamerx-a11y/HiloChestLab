@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.0
+- Added a Golden Chest handler that temporarily supplies Gold Keys (stat 43) during the game's normal opening flow, then restores the original balance.
+- Keeps the existing Demon Key bypass behavior.
+- Requires Android32 and Windows x64 builds plus in-game testing.
+
 ## 0.4.4
 - Published the source project to GitHub.
 - Synchronized project and mod metadata to 0.4.4.
