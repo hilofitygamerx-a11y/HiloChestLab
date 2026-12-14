@@ -27,8 +27,7 @@ namespace {
         TraceScope& operator=(TraceScope const&) = delete;
     };
 
-    void logCallsite(char const* operation, char const* key, int value) {
-        auto* caller = __builtin_return_address(0);
+    void logCallsite(char const* operation, char const* key, int value, void* caller) {
         log::info(
             "[HiloTrace] {} key='{}' value={} caller={}",
             operation,
@@ -41,16 +40,18 @@ namespace {
 
 class $modify(HiloTraceGameStatsManager, GameStatsManager) {
     int getStat(char const* key) {
+        void* const caller = __builtin_return_address(0);
         int const result = GameStatsManager::getStat(key);
         if (s_chestTraceDepth > 0) {
-            logCallsite("getStat", key, result);
+            logCallsite("getStat", key, result, caller);
         }
         return result;
     }
 
     void setStat(char const* key, int value) {
+        void* const caller = __builtin_return_address(0);
         if (s_chestTraceDepth > 0) {
-            logCallsite("setStat(requested)", key, value);
+            logCallsite("setStat(requested)", key, value, caller);
         }
         GameStatsManager::setStat(key, value);
     }
