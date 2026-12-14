@@ -5,9 +5,9 @@
     "android": "2.2091"
   },
   "id": "hilo.chestlab",
-  "name": "HiloChestLab",
-  "version": "0.5.0",
+  "name": "Hilo Hack",
+  "version": "0.5.1",
   "developer": "Hilo",
-  "description": "Teste local de abertura de baús sem consumir Demon Keys ou Gold Keys.",
+  "description": "Abertura local de baús sem consumir Demon Keys ou Gold Keys.",
   "tags": ["utility", "offline", "developer"]
 }
