@@ -6,9 +6,9 @@
   },
   "id": "hilo.chestlab",
   "name": "Hilo Hack",
-  "version": "0.5.3",
+  "version": "0.5.4",
   "developer": "Hilo",
-  "description": "Abertura local de baús sem consumir Demon Keys ou Gold Keys.",
+  "description": "Safe mode: chest-cost hooks disabled pending platform verification.",
   "tags": [
     "utility",
     "offline",
