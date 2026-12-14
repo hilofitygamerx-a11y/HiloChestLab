@@ -6,8 +6,8 @@
   },
   "id": "hilo.chestlab",
   "name": "HiloChestLab",
-  "version": "0.4.4",
+  "version": "0.5.0",
   "developer": "Hilo",
-  "description": "Teste local da abertura de baús sem custo de Demon Keys.",
+  "description": "Teste local de abertura de baús sem consumir Demon Keys ou Gold Keys.",
   "tags": ["utility", "offline", "developer"]
 }
