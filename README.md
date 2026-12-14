@@ -7,7 +7,7 @@ Hilo Hack is a Geode project for Geometry Dash 2.2091 on Android32.
 
 ## Target
 - Geometry Dash 2.2091 Android32
-- Geode 6.0.0
+- Geode 6.1.0
 
 Windows x64 is not a project target.
 
