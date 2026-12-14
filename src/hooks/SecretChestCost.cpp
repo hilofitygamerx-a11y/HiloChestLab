@@ -12,8 +12,6 @@ namespace {
     constexpr int kTemporaryKeyBalance = 999999;
     constexpr char kPreserveChestRecords[] = "preserve-bypassed-chest-records";
 
-    // Temporarily supplies enough keys only while the game's native chest
-    // handler runs. The exact original balance is restored immediately after.
     class ScopedKeyBalance {
     public:
         ScopedKeyBalance(GameStatsManager* stats, char const* statKey)
@@ -49,13 +47,25 @@ class $modify(HiloChestBypass, SecretRewardsLayer) {
             return SecretRewardsLayer::onSelectItem(sender);
         }
 
+        auto* node = static_cast<cocos2d::CCNode*>(sender);
+        int const chestId = node->getTag();
         int const originalKeys = stats->getStat(kDemonKeysStat);
+
+        log::info(
+            "[HiloTrace] Demon click: chestId={}, keysBefore={}",
+            chestId, originalKeys
+        );
+
+        markBypassUsed();
+
         {
             ScopedKeyBalance temporaryKeys(stats, kDemonKeysStat);
             SecretRewardsLayer::onSelectItem(sender);
         }
 
-        markBypassUsed();
+        // Native onSelectItem saves while the temporary key balance is active.
+        // Save again after restoring the user's real balance.
+        GameStatsManager::save();
 
         if (m_keysLabel) {
             auto const text = std::to_string(originalKeys);
@@ -63,8 +73,8 @@ class $modify(HiloChestBypass, SecretRewardsLayer) {
         }
 
         log::info(
-            "[HiloHack] Demon chest handler finished; Demon Keys restored to {}",
-            originalKeys
+            "[HiloTrace] Demon handler returned: chestId={}, keysRestored={}, saveAfterRestore=called",
+            chestId, stats->getStat(kDemonKeysStat)
         );
     }
 
@@ -75,12 +85,21 @@ class $modify(HiloChestBypass, SecretRewardsLayer) {
         }
 
         int const originalKeys = stats->getStat(kGoldKeysStat);
+
+        log::info(
+            "[HiloTrace] Gold chest click: goldKeysBefore={}",
+            originalKeys
+        );
+
+        markBypassUsed();
+
         {
             ScopedKeyBalance temporaryKeys(stats, kGoldKeysStat);
             SecretRewardsLayer::onGoldChest(sender);
         }
 
-        markBypassUsed();
+        // Persist the restored Gold Key balance after the native chest save.
+        GameStatsManager::save();
 
         if (m_goldKeysLabel) {
             auto const text = std::to_string(originalKeys);
@@ -88,26 +107,24 @@ class $modify(HiloChestBypass, SecretRewardsLayer) {
         }
 
         log::info(
-            "[HiloHack] Gold chest handler finished; Gold Keys restored to {}",
-            originalKeys
+            "[HiloTrace] Gold chest handler returned: goldKeysRestored={}, saveAfterRestore=called",
+            stats->getStat(kGoldKeysStat)
         );
     }
 };
 
-// Geometry Dash recalculates and validates saved chest rewards during load.
-// That recount can remove chest entries that were opened without earned keys.
-// Once Hilo Hack has been used, skip that recount so the native opened-chest
-// records survive reload. This is intentionally limited to saves where the
-// bypass has been used at least once.
 class $modify(HiloChestBypassGameStatsManager, GameStatsManager) {
     void recountSpecialStats() {
         if (Mod::get()->getSavedValue<bool>(kPreserveChestRecords, false)) {
             log::info(
-                "[HiloHack] Skipping recountSpecialStats to preserve opened chest records"
+                "[HiloTrace] Skipping recountSpecialStats; preserve flag is true"
             );
             return;
         }
 
+        log::info(
+            "[HiloTrace] recountSpecialStats running normally; preserve flag is false"
+        );
         GameStatsManager::recountSpecialStats();
     }
 };

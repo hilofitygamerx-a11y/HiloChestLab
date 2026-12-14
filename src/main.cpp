@@ -1,7 +1,14 @@
 #include <Geode/Geode.hpp>
+
 using namespace geode::prelude;
 
 $on_mod(Loaded) {
-    log::info("Hilo Hack v0.5.5 loaded (ANDROID32 DIAGNOSTIC ONLY).");
-    log::warn("No chest bypass is enabled. Stat reads and writes pass through unchanged.");
+    bool const preserve = Mod::get()->getSavedValue<bool>(
+        "preserve-bypassed-chest-records", false
+    );
+
+    log::info(
+        "[HiloHack] Hilo Hack v0.6.1 loaded (Android32). preserveChestRecords={}",
+        preserve
+    );
 }

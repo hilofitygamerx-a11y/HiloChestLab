@@ -5,12 +5,8 @@
   },
   "id": "hilo.chestlab",
   "name": "Hilo Hack",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "developer": "Hilo",
-  "description": "Experimental Android32 chest-key bypass for Demon and Gold chests.",
-  "tags": [
-    "utility",
-    "offline",
-    "gameplay"
-  ]
+  "description": "Android32 Demon and Gold chest key bypass with post-restore save and persistence diagnostics.",
+  "tags": ["utility", "offline", "gameplay"]
 }
