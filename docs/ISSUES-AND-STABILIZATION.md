@@ -9,7 +9,7 @@
 1. **Demon Key balance is modified unexpectedly.** Earlier testing changed a balance of 47 keys to 0.
 2. **Key balance can inflate.** A clean save opened with the mod enabled changed 51 keys to 710.
 3. **Opened chest state does not persist.** Chests that appeared opened were not retained after save/reload.
-4. **Windows build is failing.** The Windows x64 job must be diagnosed independently; an Android build does not validate Win64.
+4. **Windows build failure (diagnosed; patch submitted).** The Win64 compiler rejected `keyCostForSecretChest` because the generated binding defines it inline and Geode forbids hooking inline functions. The source now excludes that hook on Windows while retaining it on Android32. A new Android32 + Win64 workflow run is queued; this patch is not considered verified until the Win64 job passes.
 5. **Project metadata is stale.** README and startup log still reported older versions after the package was bumped.
 
 ## Technical risks found in source review
