@@ -1,4 +1,4 @@
-name: Build HiloChestLab (separate Android32 + Windows x64)
+name: Build HiloChestLab (Android32 only)
 
 on:
   workflow_dispatch:
@@ -16,20 +16,8 @@ permissions:
 
 jobs:
   build:
-    name: Build ${{ matrix.config.name }}
-    strategy:
-      fail-fast: false
-      matrix:
-        config:
-          - name: Android32
-            os: ubuntu-latest
-            target: Android32
-            artifact: HiloChestLab-Android32
-          - name: Windows x64
-            os: windows-latest
-            target: Win64
-            artifact: HiloChestLab-Windows-x64
-    runs-on: ${{ matrix.config.os }}
+    name: Build Android32
+    runs-on: ubuntu-latest
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -39,15 +27,15 @@ jobs:
         uses: geode-sdk/build-geode-mod@main
         with:
           sdk: given
-          target: ${{ matrix.config.target }}
+          target: Android32
           path: .
           build-config: Release
           combine: false
 
-      - name: Upload platform package
+      - name: Upload Android32 package
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.config.artifact }}
+          name: HiloChestLab-Android32
           path: ${{ steps.build.outputs.build-output }}/*.geode
           if-no-files-found: error
           retention-days: 14
