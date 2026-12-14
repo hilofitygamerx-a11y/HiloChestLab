@@ -1,23 +1,40 @@
-# Chest hook research — HiloChestLab 0.5.0
+# Chest hook research — Geometry Dash 2.2091
 
-## Binary and SDK examined
-The target is Geometry Dash 2.2091 with Android32 and Windows x64 Geode builds.
+## Target
+- Geometry Dash 2.2091
+- Geode 6.0.0
+- Android32 and Windows x64
 
-The Geode 2.2091 bindings define `GameStatsManager::unlockGoldChest(int)` as an inline function. Its implementation checks stat `43` (Gold Keys), subtracts one, processes the reward, and records the unlocked chest.
+## Stat identifiers
+The current external 2.2091 stats reference maps:
+- Demon Keys: stat `21`
+- Gold Keys: stat `43`
+- Mana Orbs: stat `14`
 
-The game's `SecretRewardsLayer::onGoldChest(CCObject*)` handler selects the next Golden Chest and runs the normal opening flow. The handler is used as the hook point so the game continues to perform its own reward processing.
+Earlier Hilo Hack revisions incorrectly used `14` for Demon Keys. That value is Mana Orbs and must never be used for the Demon Key bypass. The 0.5.3 source changed the Demon Key identifier to `21`.
 
-## Secret Chest behavior
-The Android implementation returns zero from `GameStatsManager::keyCostForSecretChest(int)`. The Windows implementation temporarily supplies local Demon Keys while calling the original unlock routine, then restores the previous balance.
+This mapping is a research lead, not a substitute for confirming the exact Android32 and Win64 binaries and runtime behavior.
 
-## Golden Chest implementation
-The `SecretRewardsLayer::onGoldChest` hook temporarily sets Gold Key stat `43` to a large local balance, calls the original handler, and restores the previous Gold Key balance. The displayed Gold Key count is then refreshed.
+## Native chest flow findings
+The 2.2091 Win64 decompilation of `GameStatsManager::unlockSecretChest` shows calls to:
+- `isSecretChestUnlocked`
+- `getStat`
+- `setStat`
+- `preProcessReward`
+- `registerRewardsFromItem`
+- updates to the treasure-room chest dictionaries
 
-This is an experimental implementation. Compilation does not prove that the hook registers correctly or that every Golden Chest path behaves as expected in-game.
+The Win64 decompilation of `SecretRewardsLayer::onGoldChest` shows it obtains a key stat, checks for an unopened chest, checks the available key count, decrements the stat, processes/registers the reward, and updates the unlocked-gold label.
 
-## Test notes
-- Back up the local save before testing.
-- Test one unopened Golden Chest first and verify both reward state and Gold Key balance.
-- Chest openings may permanently record rewards and chest state locally.
-- Disabling the mod does not undo changes already saved.
-- Build Android32 and Win64 separately; never reuse one platform binary for another.
+This supports preserving the native reward-registration flow. It does not prove that the current hooks intercept the correct Android call paths or that a modded open survives a full save/reload cycle.
+
+## Current implementation warning
+The 0.5.3 implementation overrides general `getStat` and `setStat` calls during chest-opening scopes. This broad interception is still considered unsafe because user testing reported key-count corruption and chest-state persistence failures. Do not treat the implementation as fixed.
+
+## Required validation
+1. Confirm stat IDs and function signatures against Android32 and Win64 2.2091 separately.
+2. Identify the exact cost/eligibility check and the exact reward-registration write for each chest type.
+3. Prefer a narrow hook at the cost check; do not fabricate balances through general-purpose stat accessors.
+4. Verify real key balances before/after opening.
+5. Save, fully close the game, relaunch, and verify chest state and rewards on a disposable test save.
+6. Keep releases blocked until all tests pass.
