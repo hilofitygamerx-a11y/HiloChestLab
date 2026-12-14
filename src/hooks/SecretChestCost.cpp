@@ -1,52 +1,82 @@
 #include <Geode/Geode.hpp>
 #include <Geode/modify/GameStatsManager.hpp>
 #include <Geode/modify/SecretRewardsLayer.hpp>
+#include <cstring>
 #include <string>
 
 using namespace geode::prelude;
 
-// Golden Chests use Gold Keys (stat 43). Temporarily provide enough keys
-// while the game's own onGoldChest handler performs the normal unlock flow,
-// then restore the original balance so only the chest reward is retained.
-class $modify(HiloChestLabSecretRewardsLayer, SecretRewardsLayer) {
-    void onGoldChest(cocos2d::CCObject* sender) {
-        auto* stats = GameStatsManager::sharedState();
-        constexpr char GOLD_KEY_STAT[] = "43";
-        const int previousGoldKeys = stats->getStat(GOLD_KEY_STAT);
+namespace {
+    // These flags are active only while the game's chest-opening routine runs.
+    // getStat reports a temporary virtual balance and setStat ignores the
+    // corresponding deduction, so the real saved key counters are never edited.
+    thread_local bool s_bypassGoldKeys = false;
+    thread_local bool s_bypassDemonKeys = false;
 
-        stats->setStat(GOLD_KEY_STAT, previousGoldKeys + 100000);
-        SecretRewardsLayer::onGoldChest(sender);
-        stats->setStat(GOLD_KEY_STAT, previousGoldKeys);
-
-        if (m_goldKeysLabel) {
-            m_goldKeysLabel->setString(std::to_string(previousGoldKeys).c_str());
+    class ScopedFlag {
+    public:
+        explicit ScopedFlag(bool& flag) : m_flag(flag), m_previous(flag) {
+            m_flag = true;
         }
-    }
-};
 
-// keyCostForSecretChest is emitted inline by the Win64 bindings, so Geode's
-// generated $modify hook intentionally rejects it on Windows. Keep the direct
-// zero-cost hook on Android, where the generated binding accepts it.
+        ~ScopedFlag() {
+            m_flag = m_previous;
+        }
+
+        ScopedFlag(ScopedFlag const&) = delete;
+        ScopedFlag& operator=(ScopedFlag const&) = delete;
+
+    private:
+        bool& m_flag;
+        bool m_previous;
+    };
+
+    bool isVirtualKeyStat(char const* key) {
+        return key &&
+            ((s_bypassGoldKeys && std::strcmp(key, "43") == 0) ||
+             (s_bypassDemonKeys && std::strcmp(key, "14") == 0));
+    }
+}
+
+class $modify(HiloChestLabGameStatsManager, GameStatsManager) {
+    int getStat(char const* key) {
+        if (isVirtualKeyStat(key)) {
+            return 100000;
+        }
+        return GameStatsManager::getStat(key);
+    }
+
+    void setStat(char const* key, int value) {
+        if (isVirtualKeyStat(key)) {
+            return;
+        }
+        GameStatsManager::setStat(key, value);
+    }
+
 #if defined(GEODE_IS_WINDOWS)
-class $modify(HiloChestLabGameStatsManager, GameStatsManager) {
     GJRewardItem* unlockSecretChest(int chestID) {
-        // The Windows path temporarily supplies enough local Demon Keys for
-        // the game's own unlock routine, then restores the original balance.
-        constexpr char DEMON_KEY_STAT[] = "14";
-        const int previousKeys = this->getStat(DEMON_KEY_STAT);
-        this->setStat(DEMON_KEY_STAT, previousKeys + 100000);
-
-        auto* reward = GameStatsManager::unlockSecretChest(chestID);
-
-        this->setStat(DEMON_KEY_STAT, previousKeys);
-        return reward;
+        ScopedFlag bypass(s_bypassDemonKeys);
+        return GameStatsManager::unlockSecretChest(chestID);
     }
-};
 #else
-class $modify(HiloChestLabGameStatsManager, GameStatsManager) {
     int keyCostForSecretChest(int chestID) {
         (void)chestID;
         return 0;
     }
-};
 #endif
+};
+
+class $modify(HiloChestLabSecretRewardsLayer, SecretRewardsLayer) {
+    void onGoldChest(cocos2d::CCObject* sender) {
+        {
+            ScopedFlag bypass(s_bypassGoldKeys);
+            SecretRewardsLayer::onGoldChest(sender);
+        }
+
+        // Refresh from the real balance after the virtual-key scope ends.
+        auto* stats = GameStatsManager::sharedState();
+        if (m_goldKeysLabel && stats) {
+            m_goldKeysLabel->setString(std::to_string(stats->getStat("43")).c_str());
+        }
+    }
+};
