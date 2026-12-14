@@ -5,9 +5,9 @@
   },
   "id": "hilo.chestlab",
   "name": "Hilo Hack",
-  "version": "0.5.4",
+  "version": "0.5.5",
   "developer": "Hilo",
-  "description": "Android32 safe mode: chest-cost hooks disabled pending platform verification.",
+  "description": "Android32 diagnostic logging only; chest costs and stats pass through unchanged.",
   "tags": [
     "utility",
     "offline",
