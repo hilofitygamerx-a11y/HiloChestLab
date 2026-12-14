@@ -114,17 +114,14 @@ class $modify(HiloChestBypass, SecretRewardsLayer) {
 };
 
 class $modify(HiloChestBypassGameStatsManager, GameStatsManager) {
-    void recountSpecialStats() {
+    void removeErrorFromSpecialChests() {
         if (Mod::get()->getSavedValue<bool>(kPreserveChestRecords, false)) {
             log::info(
-                "[HiloTrace] Skipping recountSpecialStats; preserve flag is true"
+                "[HiloTrace] Preserving saved chest records; skipping only removeErrorFromSpecialChests"
             );
             return;
         }
 
-        log::info(
-            "[HiloTrace] recountSpecialStats running normally; preserve flag is false"
-        );
-        GameStatsManager::recountSpecialStats();
+        GameStatsManager::removeErrorFromSpecialChests();
     }
 };
